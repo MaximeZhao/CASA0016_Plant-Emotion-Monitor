@@ -1,0 +1,232 @@
+#pragma once
+
+const char PLANT_WEB_PAGE[] PROGMEM = R"PAGE(
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlantWeek</title>
+<style>
+  :root { font: 16px/1.45 system-ui, sans-serif; color: #202723; background: #fff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { width: min(600px, calc(100% - 48px)); margin: 26px auto 64px; }
+  h1 { font-size: 1.55rem; color: #193225; margin: 0 0 22px; }
+  h2 { font-size: 1.25rem; margin: 0; }
+  p { margin: 0; }
+  section { border-top: 1px solid #dce3dd; padding: 22px 0 24px; }
+  .heading { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; }
+  .heading output, a, summary { color: #1e673f; font-weight: 600; }
+  .meter { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 18px 0 15px; }
+  .meter span { position: relative; text-align: center; padding: 23px 0 0; color: #00602d; font: 600 clamp(.52rem, 2.6vw, .66rem)/1.2 ui-monospace, monospace; }
+  .meter span:nth-child(2) { color: #785000; }
+  .meter span:nth-child(3) { color: #a3192b; }
+  .meter span::before { content: ''; position: absolute; inset: 0 0 auto; height: 12px; border-radius: 3px; background: #48ba69; }
+  .meter span:nth-child(2)::before { background: #e9c44d; }
+  .meter span:nth-child(3)::before { background: #ff7a80; }
+  .meter span::after { content: ''; position: absolute; left: calc(50% - .5px); top: 16px; height: 4px; border-left: 1px solid currentColor; }
+  .meter span[data-active] i { position: absolute; top: -4px; left: calc(50% - 1.5px); width: 3px; height: 20px; border-radius: 2px; background: #17231d; }
+  .note { color: #4f6055; font-size: .87rem; }
+  .note:empty { display: none; }
+  .readings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 13px; }
+  .readings dt, label { font-size: .82rem; color: #4f6055; }
+  .readings dd { margin: 4px 0 0; font-weight: 650; }
+  input, button, select { font: inherit; color: inherit; background: #fff; border: 1px solid #c7d5ca; border-radius: 6px; padding: 8px 10px; }
+  select { width: 100%; margin-top: 14px; }
+  details { margin-top: 16px; }
+  summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '+'; }
+  details[open] summary::after { content: '−'; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+  label { display: grid; gap: 4px; }
+  label input { min-width: 0; width: 100%; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .6; }
+  #preferences-status:not(:empty) { margin-top: 8px; }
+  a { font-size: .86rem; text-decoration: none; }
+  .scroll { overflow: auto; max-height: 320px; margin-top: 16px; }
+  table { border-collapse: collapse; width: 100%; font-size: .8rem; text-align: left; }
+  thead { background: #eff2ef; color: #45554c; }
+  th, td { padding: 8px 7px; border-bottom: 1px solid #e1e7e1; white-space: nowrap; }
+  td { font-variant-numeric: tabular-nums; }
+  @media (max-width: 360px) {
+    main { width: calc(100% - 32px); }
+    th, td { padding-inline: 5px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>PlantWeek</h1>
+  <section aria-labelledby="health-title">
+    <div class="heading"><h2 id="health-title">Plant health</h2><output id="health">—</output></div>
+    <div class="meter" id="meter" aria-hidden="true">
+      <span><i></i>GOOD</span><span><i></i>NEED MORE CARE</span><span><i></i>BAD</span>
+    </div>
+    <p id="device-note" class="note" role="status"></p>
+  </section>
+  <section aria-labelledby="readings-title">
+    <h2 id="readings-title">Live readings</h2>
+    <dl class="readings">
+      <div><dt>Soil</dt><dd id="soil">—</dd></div>
+      <div><dt>Temperature</dt><dd id="temperature">—</dd></div>
+      <div><dt>Light</dt><dd id="light">—</dd></div>
+    </dl>
+    <p id="light-today" class="note">Light today: —</p>
+  </section>
+  <section aria-labelledby="targets-title">
+    <h2 id="targets-title">Plant targets</h2>
+    <form id="preferences">
+      <select name="preset" aria-label="Plant preset">
+        <option value="0">Indoor foliage</option>
+        <option value="1">Pothos</option>
+        <option value="2">Snake plant</option>
+        <option value="3">Fern</option>
+      </select>
+      <details>
+        <summary>Custom targets</summary>
+        <div class="fields">
+          <label>Min. temperature (°C)<input name="min" type="number" min="0" max="50" step=".1"></label>
+          <label>Max. temperature (°C)<input name="max" type="number" min="0" max="50" step=".1"></label>
+          <label>Water below (%)<input name="water" type="number" min="0" max="80"></label>
+          <label>Minimum light (lx)<input name="lux" type="number" min="1" max="60000"></label>
+          <label>Light goal (h/day)<input name="hours" type="number" min="1" max="24"></label>
+        </div>
+        <button type="submit">Save</button>
+        <button type="button" id="reset-targets">Restore defaults</button>
+      </details>
+      <p id="preferences-status" class="note" role="status"></p>
+    </form>
+  </section>
+  <section aria-labelledby="history-title">
+    <div class="heading"><h2 id="history-title">History</h2><a href="/history.csv" download="plantweek-history.csv">Download CSV</a></div>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Time</th><th scope="col">Soil</th><th scope="col">Temp. (°C)</th><th scope="col">Light (lx)</th></tr></thead>
+      <tbody id="history"></tbody>
+    </table></div>
+  </section>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const form = byId('preferences');
+  const markers = Array.from(byId('meter').querySelectorAll('span'));
+  const fields = [['min','targetMin',1], ['max','targetMax',2], ['water','waterBelow',4],
+                  ['lux','targetLux',8], ['hours','targetHours',16]];
+  let historyKey;
+  let settingsKey;
+  let saving = false;
+
+  async function read(url) {
+    const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+    if (!response.ok) throw new Error('Device unavailable');
+    return response;
+  }
+  function showHealth(health) {
+    const index = ['GOOD', 'NEED MORE CARE', 'BAD'].indexOf(health);
+    markers.forEach((marker, i) => marker.toggleAttribute('data-active', i === index));
+    byId('health').textContent = ['Good', 'Need more care', 'Bad'][index] || '—';
+  }
+  function loadTargets(data) {
+    const key = JSON.stringify([data.preset, data.overrides, ...fields.map(([, prop]) => data[prop])]);
+    if (settingsKey === key) return;
+    settingsKey = key;
+    form.elements.preset.value = data.preset;
+    for (const [name, prop, bit] of fields) {
+      const input = form.elements[name];
+      input.value = data.overrides & bit ? data[prop] : '';
+      input.placeholder = data[prop];
+    }
+  }
+  async function saveTargets(useDefaults = false, returnToOverview = false) {
+    if (saving) return;
+    const body = useDefaults ? new URLSearchParams({preset: form.elements.preset.value})
+                             : new URLSearchParams(new FormData(form));
+    const status = byId('preferences-status');
+    const controls = form.querySelectorAll('button, input, select');
+    saving = true;
+    status.textContent = 'Saving…';
+    for (const control of controls) control.disabled = true;
+    try {
+      const response = await fetch('/api/preferences', { method: 'POST', body, signal: AbortSignal.timeout(3000) });
+      if (!response.ok) throw new Error(await response.text());
+      settingsKey = undefined;
+      if (returnToOverview) {
+        form.querySelector('details').open = false;
+      }
+      status.textContent = 'Targets saved';
+      const data = await read('/api/live').then(result => result.json()).catch(() => null);
+      if (data) {
+        loadTargets(data);
+        showReadings(data);
+      }
+    } catch (err) {
+      status.textContent = err.message;
+    } finally {
+      saving = false;
+      for (const control of controls) control.disabled = false;
+    }
+  }
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    return saveTargets(false, true);
+  });
+  form.elements.preset.addEventListener('change', () => saveTargets());
+  byId('reset-targets').addEventListener('click', () => saveTargets(true));
+
+  function showReadings(data) {
+    showHealth(data.health);
+    byId('soil').textContent = data.soilLabel === '--' ? '—' : data.soilLabel;
+    byId('temperature').textContent = data.probe === null ? '—' : data.probe.toFixed(1) + ' °C';
+    byId('light').textContent = data.lightLabel === '--' ? '—' : data.lightLabel;
+    byId('light-today').textContent = data.lightHours === null
+      ? 'Light today: no samples yet' : 'Light today: ~' + data.lightHours + ' / ' + data.targetHours + ' h';
+    byId('device-note').textContent = !data.storageOk ? 'Storage unavailable.' : data.watering ||
+      (data.health === 'GOOD' ? 'Temperature and soil are on target.' : '');
+  }
+  function renderHistory(csv, data) {
+    const rows = csv.trim().split(/\r?\n/).slice(1).map(line => line.split(','));
+    const dated = rows.filter(row => row[0]).reverse();
+    const undated = rows.filter(row => !row[0]).reverse();
+    const fragment = document.createDocumentFragment();
+    for (const [time, session, uptime, raw, temp, lux] of dated.concat(undated)) {
+      const label = time ? time.slice(0,16).replace('T',' ') : 'Run ' + session + ' · ' + Math.floor(uptime / 60) + ' min';
+      const moisture = raw && Math.abs(data.wetRef-data.dryRef) >= 20
+        ? Math.trunc(Math.max(0, Math.min(100, (raw-data.dryRef)*100/(data.wetRef-data.dryRef)))) + '%' : '—';
+      const row = document.createElement('tr');
+      for (const item of [label, moisture, temp || '—', lux || '—']) {
+        const cell = document.createElement('td');
+        cell.textContent = item;
+        row.append(cell);
+      }
+      fragment.append(row);
+    }
+    byId('history').replaceChildren(fragment);
+  }
+  async function refresh() {
+    try {
+      const data = await (await read('/api/live')).json();
+      showReadings(data);
+      if (!saving && !form.contains(document.activeElement)) loadTargets(data);
+      if (!data.clockSet) {
+        await fetch('/api/clock', { method: 'POST', signal: AbortSignal.timeout(3000),
+          body: new URLSearchParams({epoch: Math.floor(Date.now() / 1000)}) });
+      }
+      const key = [data.revision, data.dryRef, data.wetRef].join(':');
+      if (historyKey !== key) {
+        renderHistory(await (await read('/history.csv')).text(), data);
+        historyKey = key;
+      }
+    } catch {
+      historyKey = undefined;
+      byId('device-note').textContent = 'Touch the foil leaf to wake.';
+    } finally {
+      window.setTimeout(refresh, 3000);
+    }
+  }
+  refresh();
+</script>
+</body>
+</html>
+)PAGE";
